@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Neon Drift</title>
+    <script src="https://www.youtube.com/game_api/v1"></script>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <canvas id="game-canvas" aria-label="Neon Drift arcade game"></canvas>
+
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <header id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-group hud-left">
+          <div class="stat-pill">
+            <span class="stat-label" data-i18n="score">SCORE</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div id="hud-combo-pill" class="stat-pill combo-pill hidden">
+            <span id="hud-combo" class="stat-value">x1</span>
+            <div class="combo-bar-track">
+              <div id="hud-combo-bar" class="combo-bar-fill"></div>
+            </div>
+          </div>
+          <button
+            id="hud-dash-pill"
+            class="stat-pill dash-pill ready"
+            type="button"
+            aria-label="Phase Dash"
+            title="Phase Dash (Shift / Space)"
+          >
+            <span class="stat-label" data-i18n="dashReady">DASH</span>
+            <div class="combo-bar-track dash-bar-track">
+              <div id="hud-dash-bar" class="dash-bar-fill"></div>
+            </div>
+          </button>
+        </div>
+
+        <div class="hud-group hud-right">
+          <div id="hud-powerups" class="powerup-badges">
+            <span id="badge-fever" class="powerup-badge badge-fever hidden" data-i18n="neonFever">NEON FEVER!</span>
+            <span id="badge-shield" class="powerup-badge badge-shield hidden">S</span>
+            <span id="badge-magnet" class="powerup-badge badge-magnet hidden">M</span>
+            <span id="badge-overdrive" class="powerup-badge badge-overdrive hidden">⚡</span>
+            <span id="badge-chrono" class="powerup-badge badge-chrono hidden">⏱</span>
+            <span id="badge-surge" class="powerup-badge badge-surge hidden">2×</span>
+          </div>
+          <div class="stat-pill best-pill">
+            <span class="stat-label" data-i18n="allTimeBest">ALL-TIME</span>
+            <span id="hud-best" class="stat-value">0</span>
+          </div>
+          <button
+            id="btn-pause"
+            class="icon-btn"
+            type="button"
+            aria-label="Pause game"
+            title="Pause (P)"
+          >
+            <span class="pause-bars" aria-hidden="true"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Wide-screen desktop side-margin HUD (shown at min-width: 860px during play) -->
+      <aside id="side-hud-left" class="side-hud side-hud-left hidden" aria-hidden="true">
+        <div class="side-card">
+          <p class="section-label" data-i18n="missionsTitle">MISSIONS</p>
+          <ul id="side-missions" class="missions-list"></ul>
+        </div>
+      </aside>
+
+      <aside id="side-hud-right" class="side-hud side-hud-right hidden" aria-hidden="true">
+        <div class="side-card">
+          <p class="section-label" data-i18n="waveStatus">WAVE</p>
+          <p id="side-wave-label" class="side-wave-value">CLASSIC WAVE</p>
+          <div id="side-fever-pill" class="side-fever-pill hidden" data-i18n="neonFever">NEON FEVER!</div>
+          <p class="section-label side-sub-label" data-i18n="powerupsTitle">ACTIVE SYSTEMS</p>
+          <div id="side-powerups" class="side-powerups-list"></div>
+        </div>
+      </aside>
+
+      <!-- Mobile thumb-drag zone & 56x56 Phase Dash tap target -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="thumb-zone-strip">
+          <span class="thumb-zone-label" data-i18n="thumbZoneHint">SLIDE HERE TO STEER</span>
+        </div>
+        <button
+          id="btn-touch-dash"
+          class="touch-dash-btn ready"
+          type="button"
+          aria-label="Phase Dash"
+        >
+          <span data-i18n="dashReady">DASH</span>
+          <div class="touch-dash-ring">
+            <div id="touch-dash-fill" class="dash-bar-fill"></div>
+          </div>
+        </button>
+      </div>
+
+      <!-- 3-2-1 Safe Resume Countdown Overlay -->
+      <div id="overlay-countdown" class="countdown-overlay hidden" aria-live="assertive">
+        <p class="countdown-label" data-i18n="getReady">GET READY</p>
+        <div id="countdown-number" class="countdown-number">3</div>
+      </div>
+
+      <section id="overlay-start" class="overlay">
+        <div class="panel">
+          <div class="title-top-row">
+            <p class="eyebrow" data-i18n="eyebrow">SYNTHWAVE ARCADE</p>
+            <div class="title-top-actions">
+              <span id="streak-badge" class="streak-badge hidden"></span>
+              <button
+                id="btn-settings-start"
+                class="icon-btn icon-btn-sm"
+                type="button"
+                aria-label="Settings"
+                title="Settings"
+              >
+                ⚙
+              </button>
+            </div>
+          </div>
+          <h1 class="title">NEON<span>DRIFT</span></h1>
+
+          <div class="mode-selector" role="radiogroup" aria-label="Difficulty Mode">
+            <button type="button" class="mode-btn" data-mode="chill" data-i18n="mode_chill">
+              CHILL
+            </button>
+            <button type="button" class="mode-btn active" data-mode="arcade" data-i18n="mode_arcade">
+              ARCADE
+            </button>
+            <button type="button" class="mode-btn" data-mode="hyper" data-i18n="mode_hyper">
+              HYPER
+            </button>
+            <button type="button" class="mode-btn mode-daily" data-mode="daily" data-i18n="mode_daily">
+              DAILY
+            </button>
+          </div>
+
+          <div id="daily-medals-row" class="daily-medals-row hidden">
+            <span id="daily-date-tag" class="daily-date-tag"></span>
+            <div class="medal-pills">
+              <span id="medal-bronze" class="medal-pill medal-bronze">800</span>
+              <span id="medal-silver" class="medal-pill medal-silver">2K</span>
+              <span id="medal-gold" class="medal-pill medal-gold">4K</span>
+            </div>
+          </div>
+
+          <div class="stats-row">
+            <div class="mini-stat">
+              <span class="mini-label" data-i18n="modeBest">MODE BEST</span>
+              <span id="start-mode-best" class="mini-value">0</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label" data-i18n="allTimeBest">ALL-TIME</span>
+              <span id="start-alltime-best" class="mini-value">0</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label" data-i18n="orbs">ORBS</span>
+              <span id="start-orbs" class="mini-value">0</span>
+            </div>
+          </div>
+
+          <div class="missions-card">
+            <p class="section-label" data-i18n="missionsTitle">MISSIONS</p>
+            <ul id="start-missions" class="missions-list"></ul>
+          </div>
+
+          <button id="btn-play" class="primary-btn" type="button" data-i18n="tapToDrift">
+            TAP TO DRIFT
+          </button>
+
+          <div class="action-row">
+            <button id="btn-hangar-start" class="secondary-btn compact-btn" type="button" data-i18n="hangar">
+              HANGAR
+            </button>
+            <button id="btn-settings-start-label" class="secondary-btn compact-btn" type="button" data-i18n="settings">
+              SETTINGS
+            </button>
+          </div>
+
+          <p id="start-controls-hint" class="controls-hint" data-i18n="controlsHintDesktop">
+            A/D · ←/→ · Mouse · Space/Shift Dash
+          </p>
+        </div>
+      </section>
+
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="panel panel-compact">
+          <h2 class="overlay-heading" data-i18n="paused">PAUSED</h2>
+          <p class="subtitle" data-i18n="pausedSubtitle">Systems standing by.</p>
+          <div class="button-stack">
+            <button id="btn-resume" class="primary-btn" type="button" data-i18n="resume">
+              RESUME
+            </button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button" data-i18n="restart">
+              RESTART
+            </button>
+            <button id="btn-settings-pause" class="secondary-btn compact-btn" type="button" data-i18n="settings">
+              SETTINGS
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="overlay-gameover" class="overlay hidden">
+        <div class="panel">
+          <p id="gameover-badge" class="eyebrow new-best-badge hidden" data-i18n="newHighScore">
+            NEW HIGH SCORE
+          </p>
+          <h2 class="overlay-heading" data-i18n="driftEnded">DRIFT ENDED</h2>
+          <div class="final-score-block">
+            <span class="stat-label" data-i18n="finalScore">FINAL SCORE</span>
+            <span id="gameover-score" class="final-score">0</span>
+            <p id="gameover-delta" class="gameover-delta hidden"></p>
+          </div>
+          <div class="stats-row">
+            <div class="mini-stat">
+              <span class="mini-label" data-i18n="modeBest">MODE BEST</span>
+              <span id="gameover-mode-best" class="mini-value">0</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label" data-i18n="allTimeBest">ALL-TIME</span>
+              <span id="gameover-alltime-best" class="mini-value">0</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label" data-i18n="orbs">ORBS</span>
+              <span id="gameover-orbs" class="mini-value">0</span>
+            </div>
+          </div>
+
+          <div id="gameover-missions-box" class="missions-card hidden">
+            <p class="section-label" data-i18n="missionComplete">MISSION COMPLETE</p>
+            <ul id="gameover-missions" class="missions-list"></ul>
+          </div>
+
+          <button id="btn-retry" class="primary-btn" type="button" data-i18n="playAgain">
+            PLAY AGAIN
+          </button>
+          <div class="action-row">
+            <button id="btn-copy-result" class="secondary-btn compact-btn" type="button" data-i18n="copyResult">
+              COPY RESULT
+            </button>
+            <button id="btn-hangar-gameover" class="secondary-btn compact-btn" type="button" data-i18n="hangar">
+              HANGAR
+            </button>
+          </div>
+          <p class="controls-hint" data-i18n="retryHint">Press Space or Tap to launch</p>
+        </div>
+      </section>
+
+      <section id="overlay-hangar" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="panel panel-hangar">
+          <div class="hangar-header">
+            <h2 class="overlay-heading hangar-title" data-i18n="hangar">HANGAR</h2>
+            <div class="orb-balance-pill">
+              <span class="stat-label" data-i18n="orbs">ORBS</span>
+              <span id="hangar-orbs" class="orb-balance-value">0</span>
+            </div>
+          </div>
+
+          <p class="section-label" data-i18n="themesTitle">THEMES</p>
+          <div id="hangar-themes" class="hangar-grid"></div>
+
+          <p class="section-label" data-i18n="skinsTitle">SHIP SKINS</p>
+          <div id="hangar-skins" class="hangar-grid"></div>
+
+          <button id="btn-hangar-close" class="primary-btn" type="button" data-i18n="close">
+            CLOSE
+          </button>
+        </div>
+      </section>
+
+      <section id="overlay-settings" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="panel panel-settings">
+          <h2 class="overlay-heading" data-i18n="settings">SETTINGS</h2>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <span class="setting-label" data-i18n="music">MUSIC</span>
+              <button id="set-music" class="toggle-btn active" type="button">ON</button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-label" data-i18n="sfx">SFX</span>
+              <button id="set-sfx" class="toggle-btn active" type="button">ON</button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-label" data-i18n="reducedMotion">REDUCED MOTION</span>
+              <button id="set-motion" class="toggle-btn" type="button">OFF</button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-label" data-i18n="touchSensitivity">TOUCH SENSITIVITY</span>
+              <button id="set-touch-sens" class="toggle-btn" type="button">NORMAL</button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-label" data-i18n="cursorFollow">CURSOR FOLLOW</span>
+              <button id="set-cursor-follow" class="toggle-btn active" type="button">ON</button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-label" data-i18n="language">LANGUAGE</span>
+              <select id="set-language" class="setting-select" aria-label="Language">
+                <option value="auto" data-i18n="langAuto">AUTO</option>
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="pt">Português</option>
+                <option value="hi">हिन्दी</option>
+                <option value="ja">日本語</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-settings-close" class="primary-btn" type="button" data-i18n="close">
+            CLOSE
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
